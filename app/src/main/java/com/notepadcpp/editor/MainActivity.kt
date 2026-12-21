@@ -1,5 +1,7 @@
 package com.notepadcpp.editor
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -15,8 +17,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
@@ -30,6 +34,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,6 +66,9 @@ private fun NotepadCpp() {
     var query by remember { mutableStateOf("") }
     var replace by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
+    var showCopyRange by remember { mutableStateOf(false) }
+    var copyStartLine by remember { mutableStateOf("1") }
+    var copyEndLine by remember { mutableStateOf("1500") }
     val current = docs.getOrElse(active) { docs.first() }
 
     fun updateText(value: TextFieldValue) {
@@ -75,7 +83,7 @@ private fun NotepadCpp() {
     val openLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching {
-                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
                 val body = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
                 val name = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "opened.txt"
                 docs = docs + Doc(name, body, uri)
@@ -111,6 +119,7 @@ private fun NotepadCpp() {
                     IconButton(onClick = { openLauncher.launch(arrayOf("*/*")) }) { Icon(Icons.Default.FolderOpen, "Open") }
                     IconButton(onClick = { save() }) { Icon(Icons.Default.Save, "Save") }
                     IconButton(onClick = { showSearch = true }) { Icon(Icons.Default.Search, "Find") }
+                    IconButton(onClick = { copyStartLine = "1"; copyEndLine = editor.text.lines().size.toString(); showCopyRange = true }) { Icon(Icons.Default.ContentCopy, "Copy line range") }
                     IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, "Settings") }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Panel)
@@ -158,6 +167,46 @@ private fun NotepadCpp() {
         } },
         confirmButton = { TextButton(onClick = { if (query.isNotEmpty()) updateText(TextFieldValue(editor.text.replace(query, replace))); showSearch = false }) { Text("Replace all") } },
         dismissButton = { TextButton(onClick = { showSearch = false }) { Text("Close") } }
+    )
+    if (showCopyRange) AlertDialog(
+        onDismissRequest = { showCopyRange = false },
+        title = { Text("Copy lines") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Choose an inclusive line range. Current document: ${editor.text.lines().size} lines.")
+                OutlinedTextField(
+                    value = copyStartLine,
+                    onValueChange = { copyStartLine = it.filter(Char::isDigit) },
+                    label = { Text("From line") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+                OutlinedTextField(
+                    value = copyEndLine,
+                    onValueChange = { copyEndLine = it.filter(Char::isDigit) },
+                    label = { Text("To line") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val start = copyStartLine.toIntOrNull()
+                val end = copyEndLine.toIntOrNull()
+                val lines = editor.text.lines()
+                if (start == null || end == null || start < 1 || end < start || end > lines.size) {
+                    Toast.makeText(context, "Enter a valid range from 1 to ${lines.size}", Toast.LENGTH_SHORT).show()
+                } else {
+                    val selectedText = lines.subList(start - 1, end).joinToString("\n")
+                    val clipboard = context.getSystemService(ClipboardManager::class.java)
+                    clipboard.setPrimaryClip(ClipData.newPlainText("Lines $start-$end", selectedText))
+                    Toast.makeText(context, "Copied lines $start-$end", Toast.LENGTH_SHORT).show()
+                    showCopyRange = false
+                }
+            }) { Text("Copy") }
+        },
+        dismissButton = { TextButton(onClick = { showCopyRange = false }) { Text("Cancel") } }
     )
     if (showSettings) AlertDialog(
         onDismissRequest = { showSettings = false },
