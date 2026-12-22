@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -69,6 +70,7 @@ private fun NotepadCpp() {
     var showCopyRange by remember { mutableStateOf(false) }
     var copyStartLine by remember { mutableStateOf("1") }
     var copyEndLine by remember { mutableStateOf("1500") }
+    var exportText by remember { mutableStateOf("") }
     val current = docs.getOrElse(active) { docs.first() }
 
     fun updateText(value: TextFieldValue) {
@@ -101,6 +103,19 @@ private fun NotepadCpp() {
             }.onFailure { Toast.makeText(context, "Save failed", Toast.LENGTH_SHORT).show() }
         }
     }
+    val exportTxtLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri, "wt")
+                    ?.bufferedWriter(Charsets.UTF_8)
+                    ?.use { it.write(exportText) }
+                    ?: error("Could not open destination")
+                Toast.makeText(context, "Exported as TXT", Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                Toast.makeText(context, "TXT export failed", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
     fun save() {
         val uri = current.uri
         if (uri == null) saveAsLauncher.launch(if (current.name.contains('.')) current.name else "${current.name}.txt")
@@ -118,6 +133,11 @@ private fun NotepadCpp() {
                     IconButton(onClick = { newDoc() }) { Icon(Icons.Default.Add, "New") }
                     IconButton(onClick = { openLauncher.launch(arrayOf("*/*")) }) { Icon(Icons.Default.FolderOpen, "Open") }
                     IconButton(onClick = { save() }) { Icon(Icons.Default.Save, "Save") }
+                    IconButton(onClick = {
+                        exportText = editor.text
+                        val baseName = current.name.substringBeforeLast('.', current.name).ifBlank { "document" }
+                        exportTxtLauncher.launch("$baseName.txt")
+                    }) { Icon(Icons.Default.FileDownload, "Export as TXT") }
                     IconButton(onClick = { showSearch = true }) { Icon(Icons.Default.Search, "Find") }
                     IconButton(onClick = { copyStartLine = "1"; copyEndLine = editor.text.lines().size.toString(); showCopyRange = true }) { Icon(Icons.Default.ContentCopy, "Copy line range") }
                     IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, "Settings") }
