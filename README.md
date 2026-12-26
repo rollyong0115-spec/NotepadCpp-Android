@@ -2,7 +2,19 @@
 
 A standalone Android text/code editor with a phone-friendly interface inspired by the workflow of desktop code editors. This is an independent mobile implementation, not the official Notepad++ Windows application and not a port of its desktop binaries.
 
-## Included in this first version
+## Browser preview
+
+A standalone, phone-friendly HTML version is available at the repository root as `index.html`. It can be tested directly in a browser and deployed with GitHub Pages using `.github/workflows/deploy-web.yml`.
+
+To publish the preview:
+1. Open **Settings → Pages** in this repository.
+2. Under **Build and deployment**, select **GitHub Actions** as the source.
+3. Open the **Actions** tab and run **Deploy web preview to GitHub Pages**, or push a change to `index.html`.
+4. When the workflow succeeds, open the Pages URL shown in the workflow's deployment summary. It will normally be `https://rollyong0115-spec.github.io/NotepadCpp-Android/`.
+
+The browser preview supports tabs, local draft recovery, open/import, download/export, find and replace, copy line ranges, theme, line numbers, and font-size controls. It is an HTML editor preview, **not a C++ compiler**; it does not execute C++ code. The Android app remains a separate native build.
+
+## Included in the Android version
 
 - Dark-first editor interface with a light-theme option
 - Multiple document tabs
