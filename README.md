@@ -8,9 +8,11 @@ A standalone, phone-friendly HTML version is available at the repository root as
 
 To publish the preview:
 1. Open **Settings → Pages** in this repository.
-2. Under **Build and deployment**, select **GitHub Actions** as the source.
-3. Open the **Actions** tab and run **Deploy web preview to GitHub Pages**, or push a change to `index.html`.
-4. When the workflow succeeds, open the Pages URL shown in the workflow's deployment summary. It will normally be `https://rollyong0115-spec.github.io/NotepadCpp-Android/`.
+2. Under **Build and deployment**, choose **Deploy from a branch**.
+3. Select branch **gh-pages** and folder **/(root)**, then press **Save**.
+4. Wait for GitHub Pages to finish publishing, then open [Notepad C++ browser preview](https://rollyong0115-spec.github.io/NotepadCpp-Android/).
+
+The deployment workflow creates or updates the `gh-pages` branch whenever `index.html` changes. If the link still shows a 404, check that Pages is set to the `gh-pages` branch and `/(root)`.
 
 The browser preview supports tabs, local draft recovery, open/import, download/export, find and replace, copy line ranges, theme, line numbers, and font-size controls. It is an HTML editor preview, **not a C++ compiler**; it does not execute C++ code. The Android app remains a separate native build.
 
@@ -30,7 +32,7 @@ The browser preview supports tabs, local draft recovery, open/import, download/e
 
 ## Build an APK with GitHub Actions
 
-The workflow in `.github/workflows/build-apk.yml` builds a debug APK on every push to `main`, and can also be started manually from the Actions tab. Download the `Notepad-Cpp-Android-APK` artifact from a completed workflow run, extract it, and install `app-debug.apk` on your Android phone.
+The workflow in `.github/workflows/build-apk.yml` builds a debug APK on every push to `main`, and can also be started manually from the Actions tab. Open the completed run, then use its **GitHub Release** link and download the `app-debug.apk` asset directly. No ZIP extraction is needed. This is a debug/testing build, not a Play Store production-signed release.
 
 ## App identity
 
