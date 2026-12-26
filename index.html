@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#151922"><title>Notepad C++ — Web Preview</title>
+<style>
+:root{color-scheme:dark;--bg:#151922;--panel:#202631;--panel2:#252e3b;--text:#e7edf5;--muted:#98a5b5;--green:#68d391;--line:#303b4a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,-apple-system,Segoe UI,sans-serif;height:100dvh;display:flex;flex-direction:column}
+body.light{color-scheme:light;--bg:#f4f6f8;--panel:#fff;--panel2:#edf1f5;--text:#17202a;--muted:#687586;--line:#d8dee6;--green:#197a4a}
+header{background:var(--panel);padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)}
+.brand strong{font-size:17px}.brand small{display:block;color:var(--muted);font-size:11px}
+.actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+button,.filebtn,select{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:9px;padding:8px 10px;font:inherit;cursor:pointer}
+button.primary{background:var(--green);color:#102018;border-color:transparent;font-weight:700}
+button:active{transform:translateY(1px)}.tabs{display:flex;gap:4px;overflow:auto;background:var(--panel);padding:6px 10px;border-bottom:1px solid var(--line)}
+.tab{white-space:nowrap;border:0;background:transparent;color:var(--muted)}.tab.active{color:var(--green);background:var(--panel2)}
+.status{display:flex;justify-content:space-between;gap:10px;background:var(--panel2);padding:7px 12px;color:var(--muted);font-size:12px}
+main{display:flex;min-height:0;flex:1;background:var(--bg)}.gutter{padding:12px 9px 12px 6px;text-align:right;color:#758295;background:var(--panel);font:var(--fs,15px)/1.55 ui-monospace,monospace;white-space:pre;user-select:none;overflow:hidden;min-width:42px}
+textarea{flex:1;min-width:0;resize:none;border:0;outline:0;padding:12px;background:transparent;color:var(--text);font:var(--fs,15px)/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:4;white-space:pre;overflow:auto}
+footer{background:var(--panel);border-top:1px solid var(--line);padding:8px 12px;color:var(--muted);font-size:11px;display:flex;justify-content:space-between;gap:10px}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;width:min(440px,calc(100% - 28px));padding:18px}dialog::backdrop{background:#0009}dialog input{width:100%;padding:10px;margin:6px 0 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+.dialog-actions{display:flex;justify-content:flex-end;gap:8px}.hint{color:var(--muted);font-size:12px;line-height:1.5}
+@media(max-width:600px){header{align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start;width:100%}.actions button{padding:8px}.brand small{display:none}footer{font-size:10px}}
+</style></head>
+<body>
+<header><div class="brand"><strong>Notepad C++</strong><small>Mobile code editor · Browser preview</small></div>
+<div class="actions"><button id="newBtn">＋ New</button><button id="openBtn">Open</button><button id="saveBtn" class="primary">Save</button><button id="downloadBtn">Export</button><button id="findBtn">Find</button><button id="copyBtn">Copy lines</button><button id="settingsBtn">⚙</button><input id="fileInput" type="file" hidden></div></header>
+<nav class="tabs" id="tabs"></nav><div class="status"><span id="language">Plain text</span><span id="stats">UTF-8 · 1 line</span></div>
+<main><div class="gutter" id="gutter">1</div><textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Code editor"></textarea></main>
+<footer><span id="saveState">Ready · drafts saved on this device</span><span>Web preview · No C++ execution</span></footer>
+<dialog id="findDialog"><h3>Find and replace</h3><label>Find<input id="findText"></label><label>Replace with<input id="replaceText"></label><p class="hint">Replace all matches in the current document.</p><div class="dialog-actions"><button data-close="findDialog">Cancel</button><button class="primary" id="replaceAll">Replace all</button></div></dialog>
+<dialog id="copyDialog"><h3>Copy line range</h3><label>From line<input id="fromLine" type="number" min="1" value="1"></label><label>To line<input id="toLine" type="number" min="1" value="1"></label><div class="dialog-actions"><button data-close="copyDialog">Cancel</button><button class="primary" id="copyRange">Copy</button></div></dialog>
+<dialog id="settingsDialog"><h3>Editor settings</h3><label><input id="darkMode" type="checkbox" checked> Dark theme</label><p><label><input id="lineMode" type="checkbox" checked> Show line numbers</label></p><label>Font size <select id="fontSize"><option>13</option><option selected>15</option><option>17</option><option>19</option><option>21</option><option>24</option></select></label><div class="dialog-actions"><button data-close="settingsDialog">Done</button></div></dialog>
+<script>
+const $=id=>document.getElementById(id);let docs=[{name:"new 1",text:"// Welcome to Notepad C++ Web Preview\\n// Edit code, open files, and export your work.\\n\\n#include <iostream>\\n\\nint main() {\\n    std::cout << \\"Hello, world!\\" << std::endl;\\n    return 0;\\n}"}],active=0;
+const editor=$("editor");
+function current(){return docs[active]}
+function persist(){try{localStorage.setItem("notepadcpp-web-drafts",JSON.stringify(docs));localStorage.setItem("notepadcpp-web-active",String(active));$("saveState").textContent="Draft saved on this device"}catch(e){$("saveState").textContent="Local draft storage unavailable"}}
+function renderTabs(){ $("tabs").innerHTML="";docs.forEach((d,i)=>{const b=document.createElement("button");b.className="tab"+(i===active?" active":"");b.textContent=(i===active?"● ":"")+d.name;b.onclick=()=>switchDoc(i);$("tabs").append(b)})}
+function switchDoc(i){docs[active].text=editor.value;active=i;editor.value=current().text;render();persist()}
+function lang(name){const ext=name.split(".").pop().toLowerCase();return ({lua:"Lua",c:"C",h:"C",cpp:"C++",cc:"C++",cxx:"C++",hpp:"C++",py:"Python",java:"Java",js:"JavaScript",ts:"TypeScript",json:"JSON",html:"HTML",htm:"HTML",css:"CSS",xml:"XML",sql:"SQL",md:"Markdown",sh:"Shell"})[ext]||"Plain text"}
+function render(){renderTabs();$("language").textContent=lang(current().name);updateStats();editor.value=current().text;updateGutter()}
+function updateStats(){const lines=editor.value.split("\n").length;$("stats").textContent="UTF-8 · "+lines+" lines · "+editor.value.length+" chars";updateGutter()}
+function updateGutter(){const n=editor.value.split("\n").length;$("gutter").textContent=Array.from({length:n},(_,i)=>i+1).join("\n");$("gutter").style.display=$("lineMode").checked?"block":"none";$("gutter").scrollTop=editor.scrollTop}
+editor.addEventListener("input",()=>{current().text=editor.value;updateStats();persist()});editor.addEventListener("scroll",()=>{$("gutter").scrollTop=editor.scrollTop});
+$("newBtn").onclick=()=>{docs[active].text=editor.value;docs.push({name:"new "+(docs.length+1),text:""});active=docs.length-1;render();persist();editor.focus()};
+$("openBtn").onclick=()=>$("fileInput").click();
+$("fileInput").onchange=async e=>{const f=e.target.files[0];if(!f)return;const text=await f.text();docs.push({name:f.name,text});active=docs.length-1;render();persist();e.target.value=""};
+function download(name,text){const a=document.createElement("a"),url=URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"}));a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
+$("saveBtn").onclick=()=>{current().text=editor.value;persist();$("saveState").textContent="Saved locally"};
+$("downloadBtn").onclick=()=>download(current().name.includes(".")?current().name:current().name+".txt",editor.value);
+$("findBtn").onclick=()=>$("findDialog").showModal();
+$("replaceAll").onclick=()=>{const q=$("findText").value;if(!q)return;editor.value=editor.value.split(q).join($("replaceText").value);current().text=editor.value;updateStats();persist();$("findDialog").close()};
+$("copyBtn").onclick=()=>{const count=editor.value.split("\n").length;$("fromLine").value=1;$("toLine").value=count;$("copyDialog").showModal()};
+$("copyRange").onclick=async()=>{const lines=editor.value.split("\n"),a=+$("fromLine").value,b=+$("toLine").value;if(a<1||b<a||b>lines.length){alert("Enter a valid range from 1 to "+lines.length);return}await navigator.clipboard.writeText(lines.slice(a-1,b).join("\n"));$("copyDialog").close();$("saveState").textContent="Copied lines "+a+"–"+b};
+$("settingsBtn").onclick=()=>$("settingsDialog").showModal();
+$("darkMode").onchange=e=>document.body.classList.toggle("light",!e.target.checked);
+$("lineMode").onchange=updateGutter;
+$("fontSize").onchange=e=>{document.documentElement.style.setProperty("--fs",e.target.value+"px");updateGutter()};
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>$(b.dataset.close).close());
+try{const saved=JSON.parse(localStorage.getItem("notepadcpp-web-drafts")||"null");if(Array.isArray(saved)&&saved.length){docs=saved;active=Math.min(+(localStorage.getItem("notepadcpp-web-active")||0),docs.length-1)}}catch(e){}
+render();
+</script></body></html>
